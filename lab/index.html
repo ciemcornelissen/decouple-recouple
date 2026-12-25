@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Control Room: Decouple to Plan, Recouple to Control</title>
+<meta name="description" content="Seven instruments for looking inside a latent planner and controller: a map of the latent space, the real controller running in your browser, the denoiser, the solver.">
+<meta name="theme-color" content="#0a0f1e">
+<link rel="icon" href="../assets/mark.svg">
+<link rel="preload" href="../assets/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="../style.css"><link rel="stylesheet" href="lab.css">
+<script defer src="../assets/core.js"></script>
+<script defer src="atlas.js"></script>
+<script defer src="drive.js"></script>
+<script defer src="lab.js"></script>
+</head>
+<body class="night lab">
+<a class="skip" href="#drive">Skip to the controller</a>
+<nav id="bar" class="on" aria-label="Instruments">
+<a class="home" href="../index.html" aria-label="Back to the paper page"><svg viewBox="0 0 44 20" width="44" height="20" aria-hidden="true"><path d="M2 16C12 16 12 4 22 4S32 12 42 12" fill="none" stroke="var(--plan)" stroke-width="2.4"/><path d="M2 16C7.500 16 10 12.500 12.200 9.600" fill="none" stroke="var(--ctl)" stroke-width="4.600" stroke-linecap="round"/></svg></a>
+<div class="links"><a href="#atlas">Latent map</a><a href="#drive">Drive</a><a href="#noise">Noise</a><a href="#reach">Reach</a><a href="#solver">Solver</a><a href="#forecast">Forecasts</a><a href="#flight">Flights</a></div>
+<a class="lab" href="../index.html">Paper page</a><i id="progress"></i></nav>
+
+<main>
+<section id="atlas">
+<canvas id="map" tabindex="0" aria-label="Three-dimensional map of the latent space. Drag or use the arrow keys to turn it."></canvas><canvas id="map-over" aria-hidden="true"></canvas>
+<div class="atlas-title"><h1>Control Room</h1><p id="map-say"></p>
+<figure id="map-pic"><canvas width="128" height="128"></canvas><figcaption>The ringed dot is this camera view. Point at others.</figcaption></figure></div>
+<div class="atlas-foot">
+<div id="map-env" class="tabs"></div>
+<label class="fold"><span>Latent space</span><input id="map-fold" type="range" min="0" max="1000" value="0" aria-label="Unfold the latent space into physical space"><span id="map-phys">Physical space</span></label>
+<div class="atlas-tools"><label>Colour <select id="map-colour"></select></label><label>Turn into dimensions 4 to 6 <input id="map-tour" type="range" min="0" max="1000" value="0"></label><button id="map-run" type="button" aria-pressed="true">Plan and run</button></div>
+<p class="note" id="map-note"></p>
+</div></section>
+
+<section id="drive" class="wrap">
+<div class="lead"><h2>Drive it.</h2><p>The real controller, in your browser. Pick an environment, click to move the goal, and shove things off course.</p></div>
+<div id="drive-env" class="tabs"></div>
+<div class="drive">
+<div class="drive-view"><canvas id="live-room" tabindex="0" aria-label="The scene"></canvas><span id="drive-tag">Recording</span>
+<div id="gate"><button id="load" type="button" class="solid">Start TwoRoom</button><div id="load-bar" hidden><i></i></div><p id="gate-text">Loads about 56 MB and runs on your machine.</p></div></div>
+<aside>
+<ol id="steps"><li data-s="plan"><b>Plan</b><span></span></li><li data-s="look"><b>Look</b><span></span></li><li data-s="aim"><b>Aim</b><span></span></li><li data-s="act"><b>Act</b><span></span></li></ol>
+<h3>Surprise: prediction against view</h3><canvas id="live-pe" aria-label="Prediction error at every look so far"></canvas>
+<div class="drive-buttons" hidden><button id="go" type="button">Start over</button><button id="shove" type="button">Shove it</button><button id="shuffle" type="button">New positions</button></div>
+</aside></div>
+</section>
+
+<section id="noise" class="wrap">
+<div class="lead"><h2>From noise to 25 plans.</h2><p>The planner denoises random latents in 50 steps. At every step it also guesses the finished paths, and that guess settles first.</p></div>
+<div id="noise-env" class="tabs"></div>
+<div class="pair"><figure><canvas class="scene" id="noise-a" aria-label="Paths at this denoising step"></canvas><figcaption><b>The paths it holds</b></figcaption></figure><figure><canvas class="scene" id="noise-b" aria-label="The network's guess at this denoising step"></canvas><figcaption><b>Its guess at the clean paths</b></figcaption></figure></div>
+<div class="deck" id="noise-deck"></div>
+<div class="pair mats"><figure><canvas id="mat-a" aria-label="Raw latents of one path"></canvas><figcaption>One path. Columns: waypoints. Rows: 64 of <span id="mat-n">192</span> coordinates.</figcaption></figure><figure><canvas id="noise-plot" aria-label="Distance to the final paths"></canvas><figcaption id="noise-cap"></figcaption></figure></div>
+</section>
+
+<section id="reach" class="wrap">
+<div class="lead"><h2>How far dare you aim?</h2><p>At every look the controller tries 49 targets along its path. It keeps the furthest one its next actions can still correct.</p></div>
+<div id="reach-env" class="tabs"></div>
+<div class="reach"><canvas class="scene" id="reach-view" aria-label="The scene, the candidate targets and the corrected prediction"></canvas>
+<aside><p id="reach-say" role="status"></p><canvas id="reach-bars" tabindex="0" aria-label="Error of every candidate target. Point at a bar to try that target."></canvas>
+<label class="knob">Room to act <input id="r-b" type="range" min="0" max="1000"><output></output></label>
+<div id="r-judge" class="tabs"></div></aside></div>
+<div class="deck" id="reach-deck"></div>
+<p class="note">Point at a bar to try that target. Your browser redoes the calculation.</p>
+</section>
+
+<section id="solver" class="wrap">
+<div class="lead"><h2>One solve, line by line.</h2><p>The controller runs this every five frames. Each picture shows what the line computes, at frame <span id="sv-frame"></span> of a TwoRoom run.</p></div>
+<div class="solver"><div id="code" role="listbox" aria-label="Solver code, one line at a time" tabindex="0"></div>
+<div id="tensor"><h3></h3><p class="shape"></p><canvas aria-label="The tensor produced by the highlighted line"></canvas><p class="say"></p></div></div>
+<div class="solver-nav"><button id="sv-prev" type="button">Previous</button><button id="sv-next" type="button">Next line</button><span id="sv-at"></span></div>
+</section>
+
+<section id="forecast" class="wrap">
+<div class="lead"><h2>It changes its mind every <span id="fc-every">five frames</span>.</h2><p id="fc-say"></p></div>
+<div id="fc-env" class="tabs"></div>
+<div class="reach"><canvas class="scene" id="fc-view" aria-label="All predictions of one run, drawn over what happened"></canvas><aside><canvas id="fc-plot" aria-label="Distance between prediction and what happened"></canvas><p id="fc-note"></p></aside></div>
+<div class="deck" id="fc-deck"></div>
+</section>
+
+<section id="flight" class="wrap">
+<div class="lead"><h2>Flight recorder.</h2><p>All 60 DROID trials of our controller, hits and misses. Pick a square.</p></div>
+<div class="flight"><canvas id="fl-view" aria-label="The film of this trial with the path of the fingertips"></canvas>
+<aside><p id="fl-what" role="status"></p><div id="fl-grid"></div></aside></div>
+<canvas id="fl-time" aria-label="Timeline: gripper, height, path followed, fresh paths. Click to jump."></canvas>
+<div class="deck" id="fl-deck"></div>
+<p class="note">The line follows the fingertips. Blue: gripper open. Orange: gripper closed.</p>
+</section>
+</main>
+<footer class="wrap"><a href="../index.html">Decouple to Plan, Recouple to Control</a><a href="../README.md">How every clip and number was made</a></footer>
+</body></html>
