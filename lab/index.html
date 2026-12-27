@@ -49,9 +49,9 @@
 <section id="noise" class="wrap">
 <div class="lead"><h2>From noise to 25 plans.</h2><p>The planner denoises random latents in 50 steps. At every step it also guesses the finished paths, and that guess settles first.</p></div>
 <div id="noise-env" class="tabs"></div>
-<div class="pair"><figure><canvas class="scene" id="noise-a" aria-label="Paths at this denoising step"></canvas><figcaption><b>The paths it holds</b></figcaption></figure><figure><canvas class="scene" id="noise-b" aria-label="The network's guess at this denoising step"></canvas><figcaption><b>Its guess at the clean paths</b></figcaption></figure></div>
+<div class="pair mats"><figure><canvas id="mat-a" aria-label="Latent space: the 25 paths at this denoising step"></canvas><figcaption>Latent space, where the denoising happens: <span id="mat-n">192</span> dimensions, drawn in 2.</figcaption></figure><figure><canvas id="noise-plot" aria-label="Distance to the final paths"></canvas><figcaption id="noise-cap"></figcaption></figure></div>
+<div class="pair"><figure><canvas class="scene" id="noise-a" aria-label="Paths at this denoising step"></canvas><figcaption><b>The paths it holds, decoded</b></figcaption></figure><figure><canvas class="scene" id="noise-b" aria-label="The network's guess at this denoising step"></canvas><figcaption><b>Its guess at the clean paths, decoded</b></figcaption></figure></div>
 <div class="deck" id="noise-deck"></div>
-<div class="pair mats"><figure><canvas id="mat-a" aria-label="Raw latents of one path"></canvas><figcaption>One path. Columns: waypoints. Rows: 64 of <span id="mat-n">192</span> coordinates.</figcaption></figure><figure><canvas id="noise-plot" aria-label="Distance to the final paths"></canvas><figcaption id="noise-cap"></figcaption></figure></div>
 </section>
 
 <section id="reach" class="wrap">

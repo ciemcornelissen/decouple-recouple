@@ -59,7 +59,7 @@ function ready(){
 }
 function wire(me){
   const on=(k,f)=>me.on(k,d=>{if(t===me)f(d)});
-  on('denoise',d=>{phase='planning';cloud=d;plan=solve=null;steps('plan',{plan:(WHY[d.reason]||'')+`Denoising <b>${d.K}</b> paths: step ${d.step} of ${d.steps}.`})});
+  on('denoise',d=>{phase='planning';cloud=d;plan=solve=null;steps('plan',{plan:(WHY[d.reason]||'')+`Denoising <b>${d.K}</b> paths in latent space: step ${d.step} of ${d.steps}.`})});
   on('plan',d=>{plan=d;cloud=null;if(d.reason!=='start'&&d.reason!=='goal'){replans++;mark=1}phase='running';steps('run',{plan:`<b>${d.K}</b> paths ready.${times(replans)}`})});
   on('solve',d=>{solve=d;phase='running';pes.push([d.predErr,mark]);mark=0;pe();steps('run',{look:look(d.predErr),aim:`Path <b>${d.k+1}</b>${d.switched?', just switched':''}. Target <b>${d.best+1}</b> of ${d.tried}.`,act:`Frame <b>${d.frame}</b>. Solved in ${Math.round(d.ms)} ms.`})});
   on('frame',d=>{view=Array.from(d.view);if(d.frame===0)trail=[];trail.push(view)});

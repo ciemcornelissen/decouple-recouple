@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Decouple to Plan, Recouple to Control</title>
-<meta name="description" content="A diffusion planner samples where to go. A frozen world model works out how to act. Recorded runs, decoded plans and an interactive controller.">
+<meta name="description" content="Long-horizon goal reaching with a world model. A diffusion planner samples where to go, a frozen world model works out how to act. Recorded runs, decoded plans and an interactive controller.">
 <meta name="theme-color" content="#0a0f1e">
 <meta name="citation_title" content="Decouple to Plan, Recouple to Control: Long Horizon Goal Reaching using a World Model">
 <meta name="citation_author" content="Ciem Cornelissen">
@@ -13,7 +13,7 @@
 <meta name="citation_publication_date" content="2026/12/22">
 <meta name="citation_pdf_url" content="https://arxiv.org/pdf/2612.37544">
 <meta property="og:title" content="Decouple to Plan, Recouple to Control">
-<meta property="og:description" content="A diffusion planner samples where to go. A frozen world model works out how to act.">
+<meta property="og:description" content="Long-horizon goal reaching with a world model. A diffusion planner samples where to go, a frozen world model works out how to act.">
 <meta property="og:image" content="https://ciemcornelissen.github.io/decouple-recouple/assets/share.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="assets/mark.svg">
@@ -30,7 +30,7 @@
 <a class="skip" href="#droid">Skip to the results</a>
 <nav id="bar" aria-label="Sections">
 <a class="home" href="#top" aria-label="Back to top"><svg viewBox="0 0 44 20" width="44" height="20" aria-hidden="true"><path d="M2 16C12 16 12 4 22 4S32 12 42 12" fill="none" stroke="var(--plan)" stroke-width="2.4"/><path d="M2 16C7.500 16 10 12.500 12.200 9.600" fill="none" stroke="var(--ctl)" stroke-width="4.600" stroke-linecap="round"/></svg></a>
-<div class="links"><a href="#droid">Robot arm</a><a href="#problem">Idea</a><a href="#method">Method</a><a href="#xray">X-ray</a><a href="#replay">Latent distance</a><a href="#recovery">Kicks</a><a href="#parts">Parts</a><a href="#cite">Cite</a></div>
+<div class="links"><a href="#droid">Robot arm</a><a href="#idea">Idea</a><a href="#problem">Problem</a><a href="#method">Method</a><a href="#xray">X-ray</a><a href="#recovery">Kicks</a><a href="#parts">Parts</a><a href="#cite">Cite</a></div>
 <a class="lab" href="lab/index.html">Control Room</a>
 <i id="progress"></i>
 </nav>
@@ -40,7 +40,7 @@
 <div class="title">
 <h1><span class="wide">Decouple to <b class="p">Plan,</b></span><span class="tight">Recouple to <b class="c">Control</b></span></h1>
 <p class="sub">Long Horizon Goal Reaching using a World Model</p>
-<p class="say">A diffusion planner, trained without actions, proposes <b class="p">where to go</b>. A frozen world model works out <b class="c">how to act</b>.</p>
+<p class="say">The goal can be 200 frames away. A diffusion planner, trained without actions, proposes <b class="p">where to go</b>. A frozen world model works out <b class="c">how to act</b>.</p>
 <p class="who">Ciem Cornelissen*, David Vander Mijnsbrugge*, Pieter Simoens<br><span>IDLab, Ghent University – imec</span><br><span>* Equal contribution, listed alphabetically</span></p>
 <div class="go"><a class="solid" href="https://arxiv.org/pdf/2612.37544">Read the paper</a><a href="https://arxiv.org/abs/2612.37544">arXiv</a><a href="lab/index.html">Control Room</a></div>
 </div>
@@ -62,24 +62,50 @@
 
 <section id="abstract" class="wrap two"><h2>Abstract</h2><div><p>World models can plan towards goals a few steps away, but a goal far away requires knowing where to go over the whole distance and how to act along the way. Existing methods answer both by training additional models. We show that two components suffice. A diffusion planner, trained on observations without actions, proposes several paths to the goal, and a frozen world model turns them into actions through standard model predictive control. Combining the two is not trivial: the planner does not know the dynamics, and the actions can move the learned state in only a few directions at a time.</p><p>We address this with two signals computed while acting. How much the planner’s paths disagree tells the controller which parts of a path to follow closely. The world model tells which part of the gap to the path the actions can close within their limits, which sets how far ahead to aim and which path the system is on. On four simulated tasks with goals a full demonstration away and a DROID 3D robotic manipulation benchmark in Isaac Lab, the method reaches the highest average success, recovers from mid-episode perturbations, gains further from a better world model, and runs faster than searching over actions.</p></div></section>
 
+<section id="idea" class="wrap">
+<div class="lead"><h2>Where to go, then how to act.</h2>
+<p>A long-horizon goal asks two questions. A diffusion planner answers the first, in latent space and without ever seeing an action. The world model, kept frozen, answers the second.</p></div>
+<div id="idea-env" class="tabs"></div>
+<div class="flow" id="flow">
+<figure class="see"><div><img id="see-now" alt="Starting view"><img id="see-goal" alt="Goal view"></div><figcaption><b>Look</b><p>The starting view and the goal view become two points in latent space.</p></figcaption></figure>
+<figure class="where"><svg class="arrow p" viewBox="0 0 36 16" aria-hidden="true"><path d="M1 8H33M26 2l7 6-7 6"/></svg><canvas id="idea-latent" aria-label="Latent space: noise becomes 25 paths from the start to the goal, then the run follows them"></canvas><figcaption><b class="p">Plan: where to go</b><p>Diffusion turns noise into 25 paths that cover the whole way to the goal.</p></figcaption></figure>
+<figure class="how"><svg class="arrow c" viewBox="0 0 36 16" aria-hidden="true"><path d="M1 8H33M26 2l7 6-7 6"/></svg><canvas id="idea-scene" aria-label="The same run in the scene"></canvas><figcaption><b class="c">Control: how to act</b><p>The world model finds the actions that keep us on a path. Act for a few frames, look again.</p></figcaption></figure>
+</div>
+</section>
+
 <section id="problem" class="wrap">
-<div class="lead"><h2>One world model, used two ways.</h2>
-<p>A world model predicts what a few actions will do. Both sides use the same one, with the same start and goal.</p></div>
+<div class="lead"><h2>Long horizons break search.</h2>
+<p>CEM, a common way to plan with a world model, tries out action sequences and keeps the best. Here it looks 25 frames ahead. The goal is up to 200 frames away.</p></div>
 <div class="bar-row"><div id="duo-env" class="tabs"></div><label class="pick">Episode <select id="duo-ep"></select></label></div>
+<div class="sight" id="sight">
+<span>CEM looks</span><div class="track"><i class="c"></i><em>25 frames ahead</em></div>
+<span>Ours looks</span><div class="track"><i class="p"></i><i class="c"></i><em class="on">all the way to the goal</em></div>
+<span></span><div class="ends"><span>now</span><span id="sight-goal"></span></div>
+</div>
 <div class="duo">
-<figure><canvas id="duo-cem" aria-label="Search over actions on the selected episode"></canvas><figcaption><b>Search over actions</b><span class="rate" id="duo-cem-rate"></span><p>Imagine 300 action sequences in the world model, keep those that end closest to the goal, refine them over 30 rounds. Then act for 25 frames.</p></figcaption></figure>
-<figure><canvas id="duo-ours" aria-label="Our controller on the same episode"></canvas><figcaption><b>Plan, then control</b><span class="rate" id="duo-ours-rate"></span><p>Sample 25 paths to the goal first. The world model only has to find the actions that keep us on one.</p></figcaption></figure>
+<figure><canvas id="duo-cem" aria-label="CEM on the selected episode"></canvas><figcaption><b>CEM</b><span class="rate" id="duo-cem-rate"></span><p>The cross-entropy method: imagine 300 action sequences, keep those that end closest to the goal, refine them over 30 rounds. Then act for 25 frames.</p></figcaption></figure>
+<figure><canvas id="duo-ours" aria-label="Our controller on the same episode"></canvas><figcaption><b>Ours</b><span class="rate" id="duo-ours-rate"></span><p>Sample 25 paths to the goal first. The same world model then only has to find the actions that keep us on one.</p></figcaption></figure>
 </div>
 <div class="deck" id="duo-deck"></div>
 <p class="note" id="duo-note"></p>
 </section>
 
+<section id="replay" class="wrap">
+<div class="lead"><h2>Close in latent space is not the same as done.</h2>
+<p id="jump-story"></p></div>
+<div id="episodes" class="tabs"></div>
+<div class="trio" id="fig7"><figure><video muted playsinline preload="none"></video><figcaption><b>Ours</b></figcaption></figure><figure><video muted playsinline preload="none"></video><figcaption><b>CEM</b></figcaption></figure><figure><img alt="Goal view"><figcaption><b>Goal</b></figcaption></figure></div>
+<div class="plot"><canvas id="fig7-plot" tabindex="0" role="slider" aria-label="Latent error to the goal over time" aria-valuemin="0"></canvas></div>
+<div class="deck" id="fig7-deck"></div>
+<p class="note">Same start, same world model. Medians over 50 episodes: <a href="https://arxiv.org/pdf/2612.37544#page=15">Figure 7</a>.</p>
+</section>
+
 <section id="method">
 <div class="wrap scrolly">
 <div class="steps">
-<h2>Where to go, then how to act.</h2>
-<article data-step="0"><h3>Turn two images into two points</h3><p>The world model’s encoder turns each view into a list of numbers: one point in latent space.</p><p class="hint">Everything happens between those two points. To draw latents as positions we use a small readout that the controller never sees.</p></article>
-<article data-step="1"><h3><b class="p">Plan:</b> sample whole paths</h3><p>A diffusion model turns noise into 25 paths between the two points. It was trained on observations, never on actions.</p><p class="hint">Keep scrolling to denoise.</p></article>
+<h2>Step by step.</h2>
+<article data-step="0"><h3>Turn two images into two points</h3><p>The world model’s encoder turns each view into a vector: one point in latent space.</p><p class="hint">Planning and control both happen there, not in the image.</p></article>
+<article data-step="1"><h3><b class="p">Plan:</b> sample whole paths</h3><p>A diffusion model turns noise into 25 paths between the two points. Each one covers the whole horizon, up to 200 frames. The model was trained on observations, never on actions.</p><p class="hint">Keep scrolling to denoise. Only the finished paths are decoded into positions, so that we can draw them on the scene.</p></article>
 <article data-step="2"><h3>Let disagreement set the precision</h3><p>Stop all 25 paths at one moment: the orange dots. Where they cluster, follow closely. Where they spread, there is room.</p><p class="eq"><i>Q<sub>k</sub></i> = <i>Σ<sub>k</sub></i><sup>−1</sup></p><p class="readout" id="spread-note"></p></article>
 <article data-step="3"><h3><b class="c">Control:</b> ask what the actions can change</h3><p>The world model predicts where the current actions lead. The ellipse sits at the end of that prediction, not on the object: it shows how far better actions could move it.</p><p class="eq"><i>Z</i>(<i>U</i> + <i>δU</i>) ≈ <i>Z̄</i> + <i>M δU</i></p></article>
 <article data-step="4"><h3>Aim as far as you can still correct</h3><p>We try targets along the path, near to far. For each: how much error is left that actions could have fixed? The furthest target that passes wins.</p><p class="eq"><i>a*</i> = max { <i>a</i> : <i>e</i><sub>red</sub>(<i>a</i>) ≤ min <i>e</i><sub>red</sub> + <i>χ</i>² }</p><p class="readout" id="aim-note"></p></article>
@@ -91,28 +117,19 @@
 
 <section id="xray" class="night"><div class="wrap">
 <div class="lead"><h2>See what the controller is thinking.</h2>
-<p>Recorded runs, with the plan, target and prediction of each moment drawn on top.</p></div>
+<p>Recorded runs. The latent plan, target and prediction of each moment are decoded and drawn on top.</p></div>
 <div id="x-env" class="tabs"></div>
 <div class="x">
 <div class="x-view"><canvas id="x-canvas" tabindex="0" aria-label="Recorded run with the controller’s plan drawn on top"></canvas></div>
 <aside>
-<div id="x-layers"></div>
+<p id="x-head">Switch layers on or off</p>
+<div id="x-layers" role="group" aria-labelledby="x-head"></div>
 <p id="x-text"></p>
 <dl id="x-read"></dl>
 <label class="pick">Episode <select id="x-ep"></select></label>
 </aside></div>
 <div class="deck" id="x-deck"></div>
 </div></section>
-
-<section id="replay" class="wrap">
-<div class="lead"><h2>Close in latent space is not the same as done.</h2>
-<p id="jump-story"></p></div>
-<div id="episodes" class="tabs"></div>
-<div class="trio" id="fig7"><figure><video muted playsinline preload="none"></video><figcaption><b>Ours</b></figcaption></figure><figure><video muted playsinline preload="none"></video><figcaption><b>Search over actions</b></figcaption></figure><figure><img alt="Goal view"><figcaption><b>Goal</b></figcaption></figure></div>
-<div class="plot"><canvas id="fig7-plot" tabindex="0" role="slider" aria-label="Latent error to the goal over time" aria-valuemin="0"></canvas></div>
-<div class="deck" id="fig7-deck"></div>
-<p class="note">Same start, same world model. Medians over 50 episodes: <a href="https://arxiv.org/pdf/2612.37544#page=15">Figure 7</a>.</p>
-</section>
 
 <section id="recovery" class="night"><div class="wrap">
 <div class="lead"><h2>When something moves the object.</h2>
@@ -131,7 +148,7 @@
 <p>Click a block to remove it from the controller and see what it costs.</p></div>
 <div class="board"><div id="machine"></div><div class="board-side"><div id="board-text" aria-live="polite"></div><div id="board-bars"></div></div></div>
 <p class="note" id="board-note"></p>
-<details><summary>All methods, all environments</summary><p class="note"><a href="https://arxiv.org/pdf/2612.37544#page=7">Table 1</a>: success (%), mean ± SD over three held-out seeds of 50 episodes.</p><div class="scroll"><table id="result-table"></table></div></details>
+<details><summary>All methods, all environments</summary><p class="note"><a href="https://arxiv.org/pdf/2612.37544#page=7">Table 1</a>: success (%), mean ± SD over three held-out seeds of 50 episodes. The goal lies 100 frames away on TwoRoom and 200 on the others.</p><div class="scroll"><table id="result-table"></table></div></details>
 </section>
 
 <section id="limits" class="wrap two">

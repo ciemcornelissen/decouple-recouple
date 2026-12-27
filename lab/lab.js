@@ -5,9 +5,9 @@ const setv=(e,v)=>e.style.setProperty('--v',v);
 
 /* ---- instrument bar ---- */
 {
-  const links=$$('#bar .links a'),secs=links.map(a=>$(a.getAttribute('href')));
+  const links=$$('#bar .links a'),secs=links.map(a=>$(a.getAttribute('href')));let on;
   const move=()=>{const h=document.documentElement.scrollHeight-innerHeight,p=clamp(scrollY/h);$('#progress').style.transform='scaleX('+p+')';$('#progress').style.setProperty('--inv',p?Math.min(1/p,40):0);
-    let i=0;secs.forEach((s,j)=>{if(s.getBoundingClientRect().top<innerHeight*.4)i=j});links.forEach((a,j)=>j===i?a.setAttribute('aria-current','true'):a.removeAttribute('aria-current'))};
+    let i=0;secs.forEach((s,j)=>{if(s.getBoundingClientRect().top<innerHeight*.4)i=j});links.forEach((a,j)=>j===i?a.setAttribute('aria-current','true'):a.removeAttribute('aria-current'));if(on!==i)DR.centre(links[on=i])};
   addEventListener('scroll',move,{passive:true});move();
 }
 /* heat map: orange below zero, blue above, dark at zero */
@@ -26,13 +26,12 @@ const KC=(r,x)=>{const env=r.env;if(r.film){const h=r.aspect||1,s=Math.min(x.w,x
 const main=(env,s)=>env==='cube'||env==='pusht'&&s.length>3?DR.object(env,s):DR.tip(env,s),apart=(p,o)=>Math.hypot(...p.map((v,i)=>v-o[i]));
 /* ---- noise to plan ---- */
 {
-  const RUN=['pusht-17344','droid-sequence','cube-7005','reacher-2140','tworoom-1979'],U=[['units of a 512-unit table',1],['millimetres',1000],['millimetres',1000],['millimetres',1000],['pixels',1]],reel=DR.reel(()=>draw(d.frame));let r=null,ins=null,err=null,want=0,unit=U[0];
+  const RUN=['pusht-17344','droid-sequence','cube-7005','reacher-2140','tworoom-1979'],U=[['units of a 512-unit table',1],['millimetres',1000],['millimetres',1000],['millimetres',1000],['pixels',1]],reel=DR.reel(()=>draw(d.frame));let r=null,err=null,want=0,unit=U[0];
   const at=step=>{const s=r.noise.steps;let i=0;while(i<s.length-2&&s[i+1]<=step)i++;return i+clamp((step-s[i])/(s[i+1]-s[i]))};
   const draw=step=>{
     if(!r)return;const q=at(step);
     for(const [id,w] of [['#noise-a','noisy'],['#noise-b','guess']]){const x=fit($(id)),cam=KC(r,x);if(r.film){reel.sync(0,false);reel.draw(x,cam,.5)}DR.stage(x,cam,r.env,C);DR.goal(x,cam,r,C,.9);noise(x,cam,r,q,1.5,C,w);DR.body(x,cam,r.env,DR.at(r,0),C)}
-    const x=fit($('#mat-a')),[S,W,D]=ins.mat.shape,i=Math.min(S-2,Math.floor(q)),f=q-i,o=new Float32Array(W*D);for(let w=0;w<W;w++)for(let d=0;d<D;d++)o[d*W+w]=mix(ins.mat[(i*W+w)*D+d],ins.mat[((i+1)*W+w)*D+d],f);
-    heat(x,o,D,W,0,0,x.w,x.h,2.6);
+    const x=fit($('#mat-a'));DR.latent(x,{x:0,y:0,w:x.w,h:x.h},r,{q,C,tags:'now'});
     const y=fit($('#noise-plot')),l=46,b=y.h-26,w=y.w-l-10,m=Math.max(...err.n)*1.08,X=s=>l+w*s/50,Y=v=>b-(b-12)*v/m,st=r.noise.steps;
     for(const v of [0,m/2.16,m/1.08]){DR.line(y,[[l,Y(v)],[l+w,Y(v)]],C.line,1);text(y,v.toFixed(v<10&&v>0?1:0),4,Y(v)+5)}
     DR.line(y,err.n.map((v,j)=>[X(st[j]),Y(v)]),C.plan,2.4);DR.line(y,err.g.map((v,j)=>[X(st[j]),Y(v)]),C.ctl,2.6);DR.line(y,[[X(step),8],[X(step),b]],'#fff',1,.6);
@@ -40,8 +39,8 @@ const main=(env,s)=>env==='cube'||env==='pusht'&&s.length>3?DR.object(env,s):DR.
   };
   const d=deck($('#noise-deck'),{fps:9,watch:$('#noise .pair'),unit:'Step',on:draw});d.max=50;$('#noise-deck input').max=50;
   once($('#noise'),()=>tabs($('#noise-env'),['PushT','Robot arm','Cube','Reacher','TwoRoom'],async i=>{
-    want=i;const n=RUN[i],a=await DR.run(n);await DR.script('../assets/runs/'+n+'-inside.js');if(want!==i)return;const q=INSIDE[n];if(!q.mat.shape){q.mat=unpack(q.mat);q.guess=unpack(q.guess);q.M=unpack(q.M)}
-    r=a;ins=q;unit=U[i];if(r.film)reel.load(r.film,r.fps);crop('#noise',r.env);const N=r.noise.noisy,G=r.noise.guess,[S,K,W,c]=N.shape,tip=(A,s,k,w)=>main(r.env,A.subarray(((s*K+k)*W+w)*c,((s*K+k)*W+w)*c+c));
+    want=i;const n=RUN[i],a=await DR.run(n);if(want!==i)return;
+    r=a;unit=U[i];if(r.film)reel.load(r.film,r.fps);crop('#noise',r.env);const N=r.noise.noisy,G=r.noise.guess,[S,K,W,c]=N.shape,tip=(A,s,k,w)=>main(r.env,A.subarray(((s*K+k)*W+w)*c,((s*K+k)*W+w)*c+c));
     const dist=A=>Array.from({length:S},(_,s)=>{let t=0;for(let k=0;k<K;k++)for(let w=1;w<W-1;w++){const p=tip(A,s,k,w),o=tip(N,S-1,k,w);t+=apart(p,o)}return t/K/(W-2)*unit[1]});
     err={n:dist(N),g:dist(G)};const j=r.noise.steps.findIndex(s=>s>=10);
     $('#mat-n').textContent=r.ends?r.ends.z.length:192;
@@ -119,7 +118,7 @@ const main=(env,s)=>env==='cube'||env==='pusht'&&s.length>3?DR.object(env,s):DR.
   let S=null,at=0,room=null;
   const L=[
     ['rem','# look'],
-    ['z = <b>encoder</b>(frame)','Where we are','192','The encoder turns the view into 192 numbers.',(x)=>bars(x,S.z,C.ink)],
+    ['z = <b>encoder</b>(frame)','Where we are','192','The encoder turns the view into a vector of 192 numbers.',x=>DR.vector(x,'z','t',S.z,Math.max(10,x.w/2-120),x.h/2,Math.min(260,x.h*.8),C.ink,C)],
     ['if <b>surprised</b>(z, forecast) or <b>stalled</b>():','Should we plan again?','1',()=>`The last prediction missed this view by ${S.pe.toFixed(2)} in latent distance. Above 6.5, or when progress stalls, the planner samples new paths. Not this time.`,x=>gauge(x)],
     ['    paths = <b>planner</b>(noise, z, goal)','The followed path','100 × 192','One of the 25 paths, every second waypoint, left to right.',x=>map(x,flip(S.path,50,192),192,50,2.6)],
     ['rem','# ask the world model'],
@@ -141,7 +140,6 @@ const main=(env,s)=>env==='cube'||env==='pusht'&&s.length>3?DR.object(env,s):DR.
   const flip=(A,r,c)=>{const o=new Float32Array(r*c);for(let i=0;i<r;i++)for(let j=0;j<c;j++)o[j*r+i]=A[i*c+j];return o};
   const map=(x,A,r,c,m,mono)=>heat(x,A,r,c,0,0,x.w,x.h,m,0,mono);
   const passes=()=>{let lo=1e9;for(let i=0;i<49;i++)lo=Math.min(lo,S.e[i]-S.ef[i]);let n=0;for(let i=0;i<49;i++)if(S.e[i]-S.ef[i]<=lo+S.tol)n++;return n};
-  const bars=(x,z,col)=>{const m=x.h/2,b=x.w/z.length;x.fillStyle=col;for(let i=0;i<z.length;i++){const v=clamp(z[i]/3.2,-1,1)*m*.96;x.fillRect(i*b,v>0?m-v:m,Math.max(1,b-.8),Math.max(1,Math.abs(v)))}};
   const gauge=x=>{const y=x.h*.5,X=v=>14+(x.w-28)*v/13;x.fillStyle='#17213d';x.fillRect(X(0),y-22,X(13)-X(0),44);x.fillStyle='rgba('+C.ctlSoft+',.35)';x.fillRect(X(6.5),y-22,X(13)-X(6.5),44);x.fillStyle=C.plan;x.fillRect(X(0),y-22,X(S.pe)-X(0),44);DR.line(x,[[X(6.5),y-40],[X(6.5),y+40]],C.ctl,3);text(x,'plan again',X(6.5)+12,y-32,C.ctl,'650 15px Archivo');text(x,'this frame: '+S.pe.toFixed(2),X(0),y+46,C.plan,'650 15px Archivo')};
   const errs=(x,diff)=>{const w=x.w/49,b=x.h-8,sc=v=>Math.log1p(Math.max(0,v)/S.tol);let lo=1e9,m=0;for(let i=0;i<49;i++){lo=Math.min(lo,S.e[i]-S.ef[i]);m=Math.max(m,sc(S.e[i]))}
     for(let i=0;i<49;i++){const d=S.e[i]-S.ef[i],ok=d-lo<=S.tol,h=sc(diff?d-lo:S.e[i])/m*(b-20);x.fillStyle=diff?(i===S.best?C.ctl:ok?'rgba('+C.ctlSoft+',.5)':'#4a5677'):'#ff9a63';x.fillRect(i*w+1,b-Math.max(3,h),w-2,Math.max(3,h));if(!diff){const q=sc(S.ef[i])/m*(b-20);x.fillStyle='#3a466a';x.fillRect(i*w+1,b-q,w-2,q)}}

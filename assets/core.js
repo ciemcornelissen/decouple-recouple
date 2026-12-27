@@ -36,7 +36,7 @@ const load=async name=>{
   await DR.script(base+'runs/'+name+'.js');
   const r=window.RUNS[name];
   for(const k of ['phys','paths','fc','ref','bar','reach','red','free','ac','loss','mm','cem'])if(r[k])r[k]=DR.unpack(r[k]);
-  for(const k of ['p','z','fc','ref'])if(r.lat&&r.lat[k])r.lat[k]=DR.unpack(r.lat[k]);
+  for(const k of ['p','z','fc','ref','n'])if(r.lat&&r.lat[k])r.lat[k]=DR.unpack(r.lat[k]);
   if(r.noise){for(const k of ['noisy','guess'])if(r.noise[k])r.noise[k]=DR.unpack(r.noise[k])}
   if(r.search)for(const k of ['y','plan'])r.search[k]=DR.unpack(r.search[k]);
   r.name=name;
@@ -237,6 +237,10 @@ DR.ellipse3=(x,cam,p,m,style,fill,a=1)=>{
   x.save();x.translate(...o);x.rotate(.5*Math.atan2(2*B,A-D));x.beginPath();x.ellipse(0,0,Math.sqrt(t+q),Math.sqrt(Math.max(1,t-q)),0,0,7);
   x.globalAlpha=a;if(fill){x.fillStyle=fill;x.fill()}if(style){x.strokeStyle=style;x.lineWidth=1.6;x.stroke()}x.restore();
 };
+/* where the actions lead before they are corrected: the centre of the reach */
+const cross=(x,p,C)=>{for(const d of [1,-1])line(x,[[p[0]-6,p[1]-6*d],[p[0]+6,p[1]+6*d]],C.ctl,2.2)};
+/* scroll a wide link strip so that this link is in the middle */
+DR.centre=a=>{const p=a.parentElement;if(p.scrollWidth>p.clientWidth)p.scrollTo({left:a.offsetLeft-p.offsetLeft-(p.clientWidth-a.offsetWidth)/2})};
 DR.reach=(x,cam,r,i,C,g=1)=>{
   const b=DR.row(r.bar,i,4),m=Array.from(DR.row(r.reach,i),v=>v*g*g),col=C.ctl,fill='rgba('+C.ctlSoft+',.12)';
   if(!FILMED[r.env])return DR.ellipse(x,cam,DR.tip(r.env,b),m,col,'rgba('+C.ctlSoft+',.07)',.9);
@@ -270,7 +274,7 @@ const filmed=(x,cam,r,f,L)=>{
   if(L.paths)DR.fan(x,cam,r,s.b,{C,k:s.k,alpha:L.paths===true?1:L.paths});
   if(L.ghosts)for(let g=1;g<=6;g++){const q=DR.path(r,s.b,s.k,(s.s+(1-s.s)*g/6)*(W-1));if(cube)glass(x,cam,DR.object(env,q),q[7],.02,C.planSoft,.6);else ring(x,cam(...DR.tip(env,q)),7,C.plan,1.8,.8)}
   if(L.trail)DR.trail(x,cam,r,f,C);
-  if(L.reach)DR.reach(x,cam,r,i,C);
+  if(L.reach){DR.reach(x,cam,r,i,C);const b=DR.row(r.bar,i,4);cross(x,cam(...(cube?DR.object(env,b):DR.tip(env,b))),C)}
   if(L.forecast){const now=DR.at(r,s.f);x.save();x.lineJoin=x.lineCap='round';P.forEach((l,j)=>{const q=[cam(...l[0](now))];for(let m=0;m<5;m++)q.push(cam(...l[0](DR.row(r.fc,i,m))));line(x,q,C.ctl,j||P.length<2?3.4:2);if(j||P.length<2)q.slice(1).forEach(p=>disc(x,p,3,C.ctl))});x.restore()}
   if(L.aim){const q=DR.path(r,s.b,s.k,s.t*(W-1)),p=cam(...DR.tip(env,q));if(cube)glass(x,cam,DR.object(env,q),q[7],.0205,C.ctlSoft,1.25);ring(x,p,cube?6:10,C.ctl,cube?2:2.8);disc(x,p,cube?2.5:4,C.ctl)}
   x.restore();return {i,s};
@@ -281,7 +285,8 @@ DR.scene=(x,cam,r,f,L={},C=DR.dark)=>{
   const i=DR.solveAt(r,f),s=r.solves[i],W=r.paths.shape[2],env=r.env;
   DR.stage(x,cam,env,C);DR.goal(x,cam,r,C);
   if(L.paths)DR.fan(x,cam,r,s.b,{C,k:s.k,alpha:L.paths===true?1:L.paths});
-  if(L.ghosts&&env!=='tworoom'){
+  if(L.ghosts&&env==='tworoom')for(let g=1;g<=6;g++)ring(x,cam(...DR.tip(env,DR.path(r,s.b,s.k,(s.s+(1-s.s)*g/7)*(W-1)))),7,C.plan,1.8,.8);
+  else if(L.ghosts){
     const n=env==='pusht'?9:12;
     for(let g=1;g<=n;g++){
       const u=s.s+(1-s.s)*g/n;
@@ -290,7 +295,10 @@ DR.scene=(x,cam,r,f,L={},C=DR.dark)=>{
   }
   if(L.trail)DR.trail(x,cam,r,f,C);
   const now=DR.at(r,f);
-  if(L.reach)DR.reach(x,cam,r,i,C);
+  if(L.reach){
+    x.save();x.beginPath();if(env==='reacher')x.arc(...cam(0,0),.24*cam.k,0,7);else{const b=env==='pusht'?[4,4,508,508]:[13,13,211,211],p=cam(b[0],b[1]),q=cam(b[2],b[3]);x.rect(p[0],p[1],q[0]-p[0],q[1]-p[1])}
+    x.clip();DR.reach(x,cam,r,i,C);cross(x,cam(...DR.tip(env,DR.row(r.bar,i,4))),C);x.restore();
+  }
   DR.body(x,cam,env,now,C,{object:C.obj,color:C.ink});
   if(L.forecast){
     const pts=[cam(...DR.tip(env,DR.at(r,s.f)))];
@@ -350,6 +358,45 @@ function deck(el,o){
 const keys=(el,d)=>el.addEventListener('keydown',e=>{const k={ArrowLeft:-1,ArrowRight:1,PageUp:10,PageDown:-10}[e.key];if(k){e.preventDefault();d.seek(Math.round(d.frame)+k*(e.shiftKey?5:1),false)}if(e.key===' '){e.preventDefault();d.setPlay(!d.play)}});
 const drag=(el,fn)=>{let on=false;el.addEventListener('pointerdown',e=>{on=true;el.setPointerCapture(e.pointerId);fn(e)});el.addEventListener('pointermove',e=>on&&fn(e));for(const n of ['pointerup','pointercancel'])el.addEventListener(n,()=>on=false)};
 
+/* a column vector with a few of its numbers. C = palette, g = 0..1 writes it out */
+DR.vector=(x,name,sub,z,px,cy,h,col,C,g=1)=>{
+  const rows=[z[0],z[1],z[2],null,z[z.length-1]],rh=h/rows.length,big=rh>25,fs=Math.min(17,rh*.82),num=v=>(v<0?'−':'')+Math.abs(v).toFixed(2);x.save();x.globalAlpha=DR.clamp(g*3);
+  x.font='italic '+(big?27:20)+'px Stix, Georgia, serif';x.fillStyle=col;x.fillText(name,px,cy+6);let w=x.measureText(name).width;x.font='italic '+(big?18:14)+'px Stix, Georgia, serif';x.fillText(sub,px+w+1,cy+13);w+=x.measureText(sub).width+9;x.font='400 '+(big?24:18)+'px Stix, Georgia, serif';x.fillText('=',px+w,cy+6);
+  const l=px+w+(big?27:21),bw=big?84:64,t=cy-h/2,e=8;for(const [q,d] of [[l,1],[l+bw,-1]])DR.line(x,[[q+d*e,t],[q,t],[q,t+h],[q+d*e,t+h]],col,2,DR.clamp(g*3));
+  x.font='500 '+fs+'px Archivo';x.fillStyle=C.ink;x.textAlign='right';rows.forEach((v,i)=>{x.globalAlpha=DR.clamp(g*7-1-i);const y=t+rh*(i+.5)+fs*.36;if(v==null)for(const d of [-6,0,6])DR.disc(x,[l+bw/2,t+rh*(i+.5)+d],1.6,C.dim,DR.clamp(g*7-1-i));else x.fillText(num(v),l+bw-(big?15:10),y)});
+  x.restore();
+};
+/* latent space, seen along the two directions in which the finished paths vary most. Turned so that now is on the left and the goal on the right */
+const flat=r=>{
+  if(r.flat)return r.flat;
+  const L=r.lat,a=[L.z[0],L.z[1]],g=[L.g[0],L.g[1]],th=Math.atan2(g[1]-a[1],g[0]-a[0]),c=Math.cos(th),s=Math.sin(th),turn=(u,v)=>[c*(u-a[0])+s*(v-a[1]),c*(v-a[1])-s*(u-a[0])];
+  const [B,K,W]=L.p.shape,P=[];for(let b=0;b<B;b++){P.push([]);for(let k=0;k<K;k++){const q=[];for(let w=0;w<W;w++){const i=((b*K+k)*W+w)*3;q.push(turn(L.p[i],L.p[i+1]))}P[b].push(q)}}
+  const [S,,V]=L.n?L.n.shape:[0,0,0],N=[],G=turn(...g);for(let q=0;q<S;q++){N.push([]);for(let k=0;k<K;k++){const l=[];for(let w=0;w<V;w++){const i=((q*K+k)*V+w)*2;l.push(turn(L.n[i],L.n[i+1]))}l.push(G);N[q].push(l)}}
+  const Z=[];for(let i=0;i<L.z.shape[0];i++)Z.push(turn(L.z[i*3],L.z[i*3+1]));const F=[];for(let i=0;i<L.z.shape[0];i++){const l=[];for(let j=0;j<5;j++){const o=(i*5+j)*3;l.push(turn(L.fc[o],L.fc[o+1]))}F.push(l)}
+  let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const q of [...P.flat(2),...Z]){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1])}
+  return r.flat={P,N,Z,F,G,box:[x0,y0,x1,y1]};
+};
+/* a window on latent space at R = {x,y,w,h}. o.u: how far the denoising is, 0..1, or o.q: the recorded step. o.f: frame of the run, once it moves */
+DR.latent=(x,R,r,o={})=>{
+  const q=flat(r),C=o.C||DR.dark,a=o.alpha??1,[x0,y0,x1,y1]=q.box,pad=o.pad??Math.max(14,Math.min(R.w,R.h)*.1),k=Math.min((R.w-2*pad)/(x1-x0),(R.h-2*pad)/(y1-y0)),cx=R.x+R.w/2-k*(x0+x1)/2,cy=R.y+R.h/2+k*(y0+y1)/2,at=p=>[cx+k*p[0],cy-k*p[1]],u=o.u??1,big=R.w>330;
+  x.save();x.globalAlpha=a;x.fillStyle=C===DR.dark?'#0e1529':'#fff';x.fillRect(R.x,R.y,R.w,R.h);x.beginPath();x.rect(R.x,R.y,R.w,R.h);x.clip();
+  x.fillStyle=C===DR.dark?'rgba(142,152,176,.22)':'rgba(93,103,129,.2)';const g=big?30:20;for(let i=g/2;i<R.w;i+=g)for(let j=g/2;j<R.h;j+=g)x.fillRect(R.x+i-.6,R.y+j-.6,1.4,1.4);
+  x.lineJoin=x.lineCap='round';const S=q.N.length-1,done=o.q!=null?+(o.q>=S-1e-3):clamp01((u-.93)/.07),i=o.f==null?0:DR.solveAt(r,o.f),sv=r.solves[i],PB=q.P[sv.b];
+  if(done<1&&S>0){const e=o.q!=null?o.q:DR.ease(clamp01(u/.93))*S,j=Math.min(S-1,Math.floor(e)),t=e-j,v=e/S;
+    for(let n=0;n<q.N[0].length;n++){const l=q.N[j][n].map((p,w)=>at([DR.mix(p[0],q.N[j+1][n][w][0],t),DR.mix(p[1],q.N[j+1][n][w][1],t)]));line(x,l,C.plan,1,a*(1-done)*(.06+.4*v*v));if(v<.98)for(const p of l)disc(x,p,big?2:1.5,C.plan,a*(1-done)*(1-v*.9)*.65)}}
+  if(done>0){for(let n=0;n<PB.length;n++)if(n!==sv.k)line(x,PB[n].map(at),C.plan,big?1.1:.9,a*done*(C===DR.dark?.5:.42));line(x,PB[sv.k].map(at),C.plan,big?2.8:2.2,a*done)}
+  const Z=at(q.G);ring(x,Z,big?9:6,C.goal,big?2.6:2,a);disc(x,Z,big?3.5:2.5,C.goal,a);let now=at(q.Z[0]);
+  if(o.f!=null){const s1=r.solves[Math.min(i+1,r.solves.length-1)].f,t=s1>sv.f?clamp01((o.f-sv.f)/(s1-sv.f)):0,A=q.Z[i],B=q.Z[Math.min(i+1,q.Z.length-1)];now=at([DR.mix(A[0],B[0],t),DR.mix(A[1],B[1],t)]);
+    line(x,[...q.Z.slice(0,i+1).map(at),now],C.ink,big?2.4:1.8,a*.95);const T=PB[sv.k],w=sv.t*(T.length-1),b=Math.min(T.length-2,Math.floor(w)),m=at([DR.mix(T[b][0],T[b+1][0],w-b),DR.mix(T[b][1],T[b+1][1],w-b)]);
+    line(x,[at(A),...q.F[i].map(at)],C.ctl,big?3:2.2,a);ring(x,m,big?9:6.5,C.ctl,big?2.6:2,a);disc(x,m,big?3.5:2.5,C.ctl,a)}
+  disc(x,now,big?6:4.5,C.ink,a);
+  if(o.tags){x.font='620 14.500px Archivo';x.lineWidth=5;x.strokeStyle=C===DR.dark?'#0e1529':'#fff';for(const [p,s,c] of [[at(q.Z[0]),o.tags,C.ink],[Z,'goal',C.goal]]){const w=x.measureText(s).width,tx=clamp01((p[0]-w/2-R.x-6)/(R.w-w-12))*(R.w-w-12)+R.x+6,ty=p[1]+28>R.y+R.h-6?p[1]-17:p[1]+28;x.globalAlpha=a;x.strokeText(s,tx,ty);x.fillStyle=c;x.fillText(s,tx,ty)}}
+  x.restore();x.save();x.globalAlpha=a;x.strokeStyle=C.line;x.lineWidth=1;x.strokeRect(R.x+.5,R.y+.5,R.w-1,R.h-1);
+  if(o.title){x.font=(big?'620 15px':'620 13px')+' Archivo';x.lineWidth=5;x.lineJoin='round';x.strokeStyle=C===DR.dark?'#0e1529':'#fff';x.strokeText(o.title,R.x+12,R.y+(big?25:20));x.fillStyle=C.ink;x.fillText(o.title,R.x+12,R.y+(big?25:20))}
+  x.restore();
+};
+const clamp01=v=>v<0?0:v>1?1:v;
+
 /* decoded denoising state at fractional step q: dots that become lines */
 function noise(x,cam,r,q,alpha=1,C=DR.dark,which='noisy'){
   const A=r.noise[which],[S,K,W,c]=A.shape,a=Math.min(S-2,Math.floor(q)),t=q-a,u=q/(S-1),L=lines(r.env),film=cam.film?1.5:1;
@@ -362,7 +409,7 @@ function noise(x,cam,r,q,alpha=1,C=DR.dark,which='noisy'){
   });
   x.restore();
 }
-/* what search over actions imagines at its j-th decision: 40 of the 300 candidates of one round, the best one bold. u in 0..1 runs through the recorded rounds.
+/* what CEM imagines at its j-th decision: 40 of the 300 candidates of one round, the best one bold. u in 0..1 runs through the recorded rounds.
    Only the pusher or gripper is drawn: the readout cannot place an object that search has left behind */
 DR.imagine=(x,cam,r,j,u,C,alpha=1)=>{
   const Y=r.search.y,[,R,N,T,c]=Y.shape,a=Math.min(R-2,Math.floor(u*(R-1))),t=DR.ease(DR.clamp((u*(R-1)-a)*1.6-.3)),at=(q,k,w)=>{const p=(((j*R+q)*N+k)*T+w)*c;return Y.subarray(p,p+c)};
