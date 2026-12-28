@@ -382,7 +382,7 @@ function selectDraw(plan, xbar, M, beta, floor, tolScale) {
 class Controller {
   constructor(nets, aux, opts) {
     this.nets = nets; this.aux = aux;
-    this.opts = { draws: 25, waypoints: 100, ddimSteps: 50, iterations: 3, jacobian: 'central', eps: .01, floor: .05, rank: 0, surprise: 6.5, maxReplans: 10, chunk: 25, uInitStd: 1e-3, ...opts };
+    this.opts = { draws: 25, waypoints: 100, ddimSteps: 50, iterations: 3, jacobian: 'central', eps: .01, floor: .05, rank: 0, surprise: 6.5, maxReplans: 10, patience: 0, chunk: 25, uInitStd: 1e-3, ...opts };
     this.budgetScale = 1; this.tolScale = 1; this.rng = new Rng(this.opts.seed ?? 0); this.plan = null; this.u = null;
   }
   get beta() { return .5 * Math.sqrt(N) * this.budgetScale; }               // b = 0.5 sqrt(tau m)
@@ -450,7 +450,7 @@ class Controller {
   /* New goal or new episode: forget the paths, the drift estimate and the counters. */
   reset(zGoal) { this.zGoal = Float64Array.from(zGoal); this.plan = null; this.zPred = null; this.drift = new Float64Array(D); this.replans = 0; this.why = null; }
   setPaths(W) {
-    this.plan = buildPlanSet(W, W[0].length / D, this.opts.floor, this.opts.rank); this.plan.age = 0; this.hist = []; this.stalled = false; return this.plan;
+    this.plan = buildPlanSet(W, W[0].length / D, this.opts.floor, this.opts.rank); this.plan.age = 0; this.hist = []; this.marks = []; this.stalled = false; return this.plan;
   }
   /* Stall: s and s* both moved < 0.1 waypoint over three recorded solves. Surprise: |z - predicted z| > gamma_r = 6.5. */
   replanReason(z) {
@@ -490,6 +490,11 @@ class Controller {
     plan.age++;
     const span = c => Math.max(...this.hist.map(h => h[c])) - Math.min(...this.hist.map(h => h[c]));
     this.stalled = this.hist.length === 3 && span(0) < .1 && span(1) < .1;
+    /* Patience (not in the paper): also a stall when no path has moved on by 0.1 waypoint during the last so many solves, even if s* flickers. */
+    if (this.opts.patience) {
+      this.marks.push(Float64Array.from(plan.s)); if (this.marks.length > this.opts.patience + 1) this.marks.shift();
+      if (this.marks.length > this.opts.patience && plan.s.every((v, i) => v - this.marks[0][i] < .1)) this.stalled = true;
+    }
     return { u, k: plan.k, switched, s, predErr, xbar: lin.xbar, M: lin.M, xlin, frontier: fr, lambda: this.lambda, ms: { jacobian: tJac, solve: now() - t0 - tJac } };
   }
 

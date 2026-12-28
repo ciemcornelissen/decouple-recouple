@@ -45,7 +45,8 @@ async function chooseDefaults() {
   report('speed test'); await tick();
   const run = () => nets.denoise(new Float32Array(2 * 48 * D), 2, 48, 20, aux.test.start, aux.test.goal); await run(); const t = performance.now(); await run();
   const slow = performance.now() - t > 260;                                // ms per denoising step for two paths of 48 waypoints
-  return { ...(slow ? { draws: 6, waypoints: 40, ddimSteps: 8 } : { draws: 8, waypoints: 48, ddimSteps: 10 }), iterations: 2, jacobian: 'forward', chunk: 2, floor: kind.solver.floor, rank: kind.solver.rank };
+  return { ...(slow ? { draws: 6, waypoints: 40, ddimSteps: 8 } : { draws: 8, waypoints: 48, ddimSteps: 10 }), iterations: 2, jacobian: 'forward', chunk: 2, floor: kind.solver.floor, rank: kind.solver.rank,
+    ...(kind.solver.patience ? { patience: kind.solver.patience, maxReplans: kind.solver.maxReplans } : {}) };
 }
 async function load({ env: name, packs }) {
   const t0 = performance.now(), read = reader(packs); kind = KIND[name];
@@ -112,7 +113,7 @@ const commands = {
     launch(async () => { env.start({ state, goal }); frame = 0; ctl = new Controller(nets, aux, { ...defaults, seed }); await newGoal(goal); sendFrame(); });
   },
   stop() { run++; pendingGoal = null; },
-  push(p) { if (!ctl) return; env.push(p); moved = true; ctl.replans = Math.min(ctl.replans, ctl.opts.maxReplans - 2); sendFrame(); },
+  push(p) { if (!ctl) return; env.push(p); moved = true; ctl.replans = Math.min(ctl.replans, ctl.opts.maxReplans - 2); limit = frame + kind.frames; sendFrame(); },
   setGoal(g) { if (!ctl) return; if (busy) pendingGoal = g; else launch(async () => { await newGoal(g); ctl.why = 'goal'; }); },
 };
 port.onmessage = async ({ data: { cmd, arg } }) => {

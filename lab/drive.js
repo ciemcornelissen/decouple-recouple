@@ -16,7 +16,7 @@ const ENVS={
     kick:()=>({d:[sign()*rnd(18,40),sign()*rnd(18,40)]}),key:24,moves:[[0,1]],unit:p=>p},
   pusht:{name:'PushT',rec:'pusht-17344',grab:'drag to shove',label:'PushT. Click to place the goal, drag the block or the pusher.',
     first:null,fresh(){const t=TASKS[(ENVS.pusht.n=((ENVS.pusht.n??-1)+1)%TASKS.length)];return [t[0].slice(),t[1].slice()]},
-    point:s=>[s[2],s[3]],goalAt:g=>[g[2],g[3]],goalFrom(p,g){const x=clamp(p[0],130,382),y=clamp(p[1],130,382);return [clamp(g[0]+x-g[2],30,482),clamp(g[1]+y-g[3],30,482),x,y,g[4]]},
+    point:s=>[s[2],s[3]],goalAt:g=>[g[2],g[3]],goalFrom(p,g){const x=clamp(p[0],160,352),y=clamp(p[1],160,352);return [clamp(g[0]+x-g[2],30,482),clamp(g[1]+y-g[3],30,482),x,y,g[4]]},
     at(p,s){if(far(p,s)<28)return {what:0,from:[s[0],s[1]]};const c=Math.cos(s[4]),k=Math.sin(s[4]),x=p[0]-s[2],y=p[1]-s[3],u=c*x+k*y,v=-k*x+c*y;return (Math.abs(u)<66&&v>-6&&v<36)||(Math.abs(u)<21&&v>0&&v<126)?{what:1,from:p}:null},
     shove:(g,p)=>({what:g.what,d:[p[0]-g.from[0],p[1]-g.from[1]]}),still(g,p,s){const o=s.slice(),i=2*g.what;o[i]+=p[0]-g.from[0];o[i+1]+=p[1]-g.from[1];g.from=p;return o},
     kick:()=>({what:1,d:[sign()*rnd(30,60),sign()*rnd(30,60)],turn:rnd(-.5,.5)}),key:50,moves:[[0,1],[2,3]],unit:p=>p},
@@ -29,7 +29,7 @@ const ENVS={
 const TASKS=[[[334,112,216,382,1.919,10,9],[161,244,215,240,0.907]],[[245,198,171,359,3.992,-8,134],[352,243,284,258,0.578]],[[69,234,173,369,1.211,0,0],[171,423,250,265,0.66]],[[154,121,86,227,3.987,-2,84],[283,234,266,238,0.753]],[[399,142,387,282,2.731,109,76],[112,200,237,238,0.763]],[[324,108,241,442,2.625,0,0],[275,209,265,237,0.743]],[[339,105,196,174,5.299,-99,-139],[157,397,245,261,0.769]],[[161,305,196,281,3.516,-108,-39],[101,412,191,310,0.61]],[[265,255,251,300,1.56,-13,-4],[186,208,261,254,0.793]],[[157,249,117,122,5.277,-39,70],[279,162,214,201,5.561]],[[368,104,314,359,4.956,-35,-32],[100,376,175,282,0.92]],[[54,408,70,320,5.058,2,1],[247,315,258,259,0.742]],[[304,62,341,151,5.315,-43,93],[274,220,269,235,0.628]],[[159,355,174,327,3.258,14,72],[47,457,177,345,0.813]],[[268,423,105,193,5.238,0,0],[117,148,213,215,0.669]],[[308,259,150,396,5.12,61,136],[175,283,227,270,0.741]],[[313,90,162,154,4.703,88,-84],[279,232,260,221,1.222]],[[54,233,190,116,0.843,-1,-152],[295,225,279,227,1.079]],[[76,435,98,443,4.134,72,-113],[122,351,245,265,0.78]],[[373,359,281,192,3.623,0,0],[327,221,290,277,0.888]],[[326,293,148,418,4.221,23,119],[351,289,294,261,0.976]],[[409,275,178,433,1.384,-2,-12],[113,390,212,299,0.838]],[[386,399,382,289,1.383,25,-133],[268,244,258,256,0.75]],[[252,434,332,343,4.136,29,-8],[300,330,255,269,0.829]]];
 /* ----------------------------------------------------------------------------------------------------------- */
 
-let env='tworoom',W=ENVS.tworoom,t=null,info=null,rec=null,clock=0,view=null,goal=null,trail=[],cloud=null,plan=null,solve=null,phase='idle',grab=null,flash=0,seed=1,replans=0,pes=[],old=0,mark=0,shown='',seen=-1;
+let env='tworoom',W=ENVS.tworoom,t=null,info=null,rec=null,clock=0,view=null,goal=null,trail=[],cloud=null,plan=null,solve=null,phase='idle',grab=null,flash=0,seed=1,replans=0,pes=[],old=0,at=0,from=0,mark=0,shown='',seen=-1;
 const busy=()=>phase==='planning'||phase==='running';
 const cam=()=>{const s=Math.min(cv.clientWidth,cv.clientHeight)-20;return DR.camera(env,(cv.clientWidth-s)/2,(cv.clientHeight-s)/2,s)};
 const world=e=>{const b=cv.getBoundingClientRect(),m=cam(),o=m(0,0),u=m(1,1);return [(e.clientX-b.left-o[0])/(u[0]-o[0]),(e.clientY-b.top-o[1])/(u[1]-o[1])]};
@@ -62,16 +62,16 @@ function wire(me){
   on('denoise',d=>{phase='planning';cloud=d;plan=solve=null;steps('plan',{plan:(WHY[d.reason]||'')+`Denoising <b>${d.K}</b> paths in latent space: step ${d.step} of ${d.steps}.`})});
   on('plan',d=>{plan=d;cloud=null;if(d.reason!=='start'&&d.reason!=='goal'){replans++;mark=1}phase='running';steps('run',{plan:`<b>${d.K}</b> paths ready.${times(replans)}`})});
   on('solve',d=>{solve=d;phase='running';pes.push([d.predErr,mark]);mark=0;pe();steps('run',{look:look(d.predErr),aim:`Path <b>${d.k+1}</b>${d.switched?', just switched':''}. Target <b>${d.best+1}</b> of ${d.tried}.`,act:`Frame <b>${d.frame}</b>. Solved in ${Math.round(d.ms)} ms.`})});
-  on('frame',d=>{view=Array.from(d.view);if(d.frame===0)trail=[];trail.push(view)});
-  on('done',d=>{phase='done';if(d.success)flash=1;$('#go').textContent='Go again';steps('',{act:d.success?`<b>Goal reached</b> in ${trail.length-1-old} frames. Click anywhere to go on.`:`Out of time after ${d.frames} frames. Move the goal or go again.`})});
+  on('frame',d=>{at=d.frame;view=Array.from(d.view);if(d.frame===0)trail=[];trail.push(view)});
+  on('done',d=>{phase='done';if(d.success)flash=1;$('#go').textContent='Go again';steps('',{act:d.success?`<b>Goal reached</b> in ${d.frames-from} frames. Click anywhere to go on.`:'Out of time. Move the goal or go again.'})});
   on('error',d=>{phase='ready';steps('',{act:'The solver stopped: '+DR.esc(d.message)+'. Press “Go again”.'})});
 }
-const start=()=>{if(!info)return;trail=[];pes=[];old=0;plan=solve=cloud=null;replans=0;phase='planning';$('#go').textContent='Start over';steps('plan',{plan:'Encoding both views.',look:'',aim:'',act:''});t.start({state:view.slice(),goal:goal.slice(),seed:seed++});pe()};
+const start=()=>{if(!info)return;trail=[];pes=[];old=from=0;plan=solve=cloud=null;replans=0;phase='planning';$('#go').textContent='Start over';steps('plan',{plan:'Encoding both views.',look:'',aim:'',act:''});t.start({state:view.slice(),goal:goal.slice(),seed:seed++});pe()};
 $('#go').onclick=start;
 $('#shuffle').onclick=()=>{t.stop();[view,goal]=W.fresh();start()};
-const push=p=>{if(!t||!info)return;t.push(p);if(phase==='done'){replans=0;old=Math.max(0,trail.length-1);t.setGoal(goal);phase='planning'}};
+const push=p=>{if(!t||!info)return;t.push(p);if(phase==='done'){replans=0;old=Math.max(0,trail.length-1);from=at;t.setGoal(goal);phase='planning'}};
 $('#shove').onclick=()=>push(W.kick(view));
-const setGoal=p=>{goal=W.goalFrom(p,goal,view);if(!info)return;if(busy()||phase==='done'){replans=0;old=Math.max(0,trail.length-1);t.setGoal(goal);phase='planning'}else start()};
+const setGoal=p=>{goal=W.goalFrom(p,goal,view);if(!info)return;if(busy()||phase==='done'){replans=0;old=Math.max(0,trail.length-1);from=at;t.setGoal(goal);phase='planning'}else start()};
 cv.addEventListener('pointerdown',e=>{if(!info)return;const p=world(e);cv.setPointerCapture(e.pointerId);const h=W.at(p,view);grab=h?{...h,to:p}:{goal:1,to:p}});
 cv.addEventListener('pointermove',e=>{if(grab)grab.to=world(e)});
 cv.addEventListener('pointerup',()=>{if(!grab)return;const g=grab;grab=null;if(g.goal)setGoal(g.to);else if(far(g.to,g.from)*cam().k>5)push(W.shove(g,g.to,view))});

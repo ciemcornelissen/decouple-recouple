@@ -143,7 +143,7 @@ class Reacher {
   }
 }
 Reacher.solver = { floor: .1, rank: 0, waypoints: 200 };
-Reacher.frames = 300;
+Reacher.frames = 600;
 
 // ------------------------------------------------------------------------------------------------ PushT
 /* swm/PushT-v1: the environment's physics engine (Munk2D) and its drawing rules, compiled to WebAssembly from pusht.c.
@@ -160,7 +160,8 @@ class PushT {
   view() { return this.read(); }
   goalView() { return this.goal; }
   done() { const s = this.read(), g = this.goal; return Math.hypot(s[0] - g[0], s[1] - g[1], s[2] - g[2], s[3] - g[3]) < 20 && Math.abs(wrap(s[4] - g[4])) < Math.PI / 9; }
-  step(a) { this.x.act(...[a[0], a[1]].map(v => f32(f32(clip(v, -1, 1)) * 100) / 100)); }
+  /* The pusher is steered towards position + 100 a. That target stays on the table; an action that aims inside is left as it is. */
+  step(a) { const s = this.read(); this.x.act(...[a[0], a[1]].map((v, i) => clip(f32(f32(clip(v, -1, 1)) * 100) / 100, (8 - s[i]) / 100, (504 - s[i]) / 100))); }
   /* what: 0 the pusher, 1 the block; turn in radians */
   push({ what, d, turn = 0 }) {
     const s = this.read(), i = 2 * what; s[i] = clip(s[i] + d[0], what ? 90 : 25, what ? 422 : 487); s[i + 1] = clip(s[i + 1] + d[1], what ? 90 : 25, what ? 422 : 487);
@@ -173,8 +174,8 @@ class PushT {
   }
   look() { this.x.render(); return new Uint8Array(this.x.memory.buffer, this.x.pixels(), 3 * SIDE * SIDE).slice(); }
 }
-PushT.solver = { floor: .1, rank: 8, waypoints: 200 };
-PushT.frames = 400;
+PushT.solver = { floor: .1, rank: 8, waypoints: 200, patience: 8, maxReplans: 30 };
+PushT.frames = 600;
 
 /* uint8 HWC -> the encoder's input: float CHW with ImageNet statistics. */
 function normalise(rgb) {
